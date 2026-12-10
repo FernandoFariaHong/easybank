@@ -18,7 +18,7 @@ flowchart LR
 |---|---|---|
 | API principal | Node.js, Express, TypeScript | ✅ Etapa 1 |
 | Banco de dados | PostgreSQL (Docker) | ✅ Etapa 1 |
-| Antifraude | Python, FastAPI | ⏳ Etapa 2 |
+| Antifraude | Python, FastAPI | ✅ Etapa 2 |
 | App do cliente | React + Playwright | ⏳ Etapa 3 |
 | Painel do gerente | Angular + Playwright | ⏳ Etapa 4 |
 | Infra e CI | Docker Compose, GitHub Actions | ⏳ Etapa 5 |
@@ -39,6 +39,19 @@ npm run seed                  # usuários de demonstração (senha: Senha123)
 npm run dev                   # API em http://localhost:3000
 npm test                      # testes unitários e de integração
 ```
+
+Serviço antifraude (Python 3.12+), em outro terminal:
+
+```bash
+cd antifraud
+python -m venv .venv
+.venv\Scripts\activate        # Linux/macOS: source .venv/bin/activate
+pip install -r requirements-dev.txt
+uvicorn app.main:app --port 8000   # documentação interativa em http://localhost:8000/docs
+pytest                        # testes do antifraude
+```
+
+Com o antifraude rodando, a API usa `ANTIFRAUD_URL=http://localhost:8000` (já vem no `.env.example`).
 
 Usuários de demonstração: `ana@easybank.dev`, `bruno@easybank.dev` (clientes) e `gerente@easybank.dev` (gerente).
 
@@ -71,9 +84,27 @@ Valores sempre em **centavos inteiros** (`amountCents`), para evitar erros de ar
 - **Antifraude fora da transação:** a chamada HTTP ao serviço de risco acontece antes de abrir a transação, para não segurar locks. Se o antifraude cair, a transferência vai para análise manual (*fail-safe*), nunca é aprovada às cegas.
 - **Segurança:** senhas com bcrypt, JWT com algoritmo fixo, mesma resposta para e-mail inexistente e senha errada, `helmet`, limite no corpo da requisição e erros internos sem vazar detalhes.
 
+## Antifraude (etapa 2)
+
+`POST /score` recebe a transferência e devolve um score de 0 a 100 com os motivos. O serviço só **lê** o histórico da conta no PostgreSQL; quem decide e grava é a API Node.
+
+| Regra | Pontos | Quando |
+|---|---|---|
+| `OUT_OF_PATTERN_AMOUNT` | 40 | Valor maior que 3x a média dos últimos 30 dias |
+| `FIRST_TRANSFER_HIGH_AMOUNT` | 30 | Conta sem histórico enviando R$ 5.000 ou mais |
+| `HIGH_FREQUENCY` | 30 | 5 ou mais transferências nos últimos 10 minutos |
+| `LARGE_AMOUNT` | 25 | R$ 10.000 ou mais |
+| `UNUSUAL_HOUR` | 20 | Entre 00h e 06h (horário de Brasília) |
+| `NEW_RECIPIENT` | 10 | Primeira vez para esse destinatário, a partir de R$ 1.000 |
+
+Score **≥ 70** → transferência fica **em análise** para o gerente. As regras são funções puras em `scoring.py`, separadas do acesso ao banco (`repository.py`), o que facilita testar e ajustar os pesos.
+
 ## Testes
 
-33 testes com Vitest e Supertest, rodando contra um banco PostgreSQL de teste separado (`easybank_test`):
+**API Node (Vitest + Supertest)**, contra um banco PostgreSQL de teste separado (`easybank_test`):
 
 - **Unitários:** regras de transferência e cliente do antifraude (com `fetch` simulado).
 - **Integração:** cadastro e login, transferência e Pix, saldo insuficiente, validação, **10 transferências simultâneas sem saldo negativo**, idempotência, fluxo de análise, aprovação, rejeição e bloqueio de conta pelo gerente.
+- **Ponta a ponta com o antifraude real:** rode o antifraude apontando para o banco de teste e use `ANTIFRAUD_TEST_URL=http://localhost:8000 npm test`.
+
+**Antifraude (pytest):** cada regra de risco e seus limites, a API FastAPI com repositório falso (injeção de dependência) e a consulta real de histórico no banco de teste.
