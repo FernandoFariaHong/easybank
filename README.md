@@ -19,7 +19,7 @@ flowchart LR
 | API principal | Node.js, Express, TypeScript | ✅ Etapa 1 |
 | Banco de dados | PostgreSQL (Docker) | ✅ Etapa 1 |
 | Antifraude | Python, FastAPI | ✅ Etapa 2 |
-| App do cliente | React + Playwright | ⏳ Etapa 3 |
+| App do cliente | React, Vite, TypeScript + Playwright | ✅ Etapa 3 |
 | Painel do gerente | Angular + Playwright | ⏳ Etapa 4 |
 | Infra e CI | Docker Compose, GitHub Actions | ⏳ Etapa 5 |
 
@@ -49,6 +49,16 @@ python -m venv .venv
 pip install -r requirements-dev.txt
 uvicorn app.main:app --port 8000   # documentação interativa em http://localhost:8000/docs
 pytest                        # testes do antifraude
+```
+
+App do cliente (React), em outro terminal, com a API rodando:
+
+```bash
+cd web-client
+npm install
+npm run dev                   # http://localhost:5173
+npx playwright install chromium   # só na primeira vez
+npm run test:e2e              # sobe API e front de teste sozinho
 ```
 
 Com o antifraude rodando, a API usa `ANTIFRAUD_URL=http://localhost:8000` (já vem no `.env.example`).
@@ -84,6 +94,15 @@ Valores sempre em **centavos inteiros** (`amountCents`), para evitar erros de ar
 - **Antifraude fora da transação:** a chamada HTTP ao serviço de risco acontece antes de abrir a transação, para não segurar locks. Se o antifraude cair, a transferência vai para análise manual (*fail-safe*), nunca é aprovada às cegas.
 - **Segurança:** senhas com bcrypt, JWT com algoritmo fixo, mesma resposta para e-mail inexistente e senha errada, `helmet`, limite no corpo da requisição e erros internos sem vazar detalhes.
 
+## App do cliente (etapa 3)
+
+React + Vite + TypeScript, sem biblioteca de UI. Telas de login, abertura de conta, saldo com extrato e transferência por **Pix** (chave e-mail) ou **número da conta**.
+
+- Valores digitados no formato brasileiro (`1.234,56`) e convertidos para centavos antes de ir para a API.
+- Cada envio usa uma `Idempotency-Key`: duplo clique não gera transferência duplicada.
+- Mensagens de erro amigáveis a partir dos códigos da API (`INSUFFICIENT_FUNDS` → "Saldo insuficiente...").
+- Token JWT na `sessionStorage` (some ao fechar a aba) e acessibilidade com rótulos e `role` corretos, que também deixam os testes E2E mais robustos.
+
 ## Antifraude (etapa 2)
 
 `POST /score` recebe a transferência e devolve um score de 0 a 100 com os motivos. O serviço só **lê** o histórico da conta no PostgreSQL; quem decide e grava é a API Node.
@@ -106,5 +125,7 @@ Score **≥ 70** → transferência fica **em análise** para o gerente. As regr
 - **Unitários:** regras de transferência e cliente do antifraude (com `fetch` simulado).
 - **Integração:** cadastro e login, transferência e Pix, saldo insuficiente, validação, **10 transferências simultâneas sem saldo negativo**, idempotência, fluxo de análise, aprovação, rejeição e bloqueio de conta pelo gerente.
 - **Ponta a ponta com o antifraude real:** rode o antifraude apontando para o banco de teste e use `ANTIFRAUD_TEST_URL=http://localhost:8000 npm test`.
+
+**App do cliente (Playwright, E2E):** o navegador usa o app de verdade, com a API real e o banco de teste: abertura de conta, login com senha errada, rotas protegidas e logout, Pix com conferência do saldo e do extrato dos dois lados, transferência por número da conta, saldo insuficiente e validação do formulário.
 
 **Antifraude (pytest):** cada regra de risco e seus limites, a API FastAPI com repositório falso (injeção de dependência) e a consulta real de histórico no banco de teste.
