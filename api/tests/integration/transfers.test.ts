@@ -1,10 +1,9 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { balanceOf, buildApp, createManager, fakeRisk, registerCustomer, useTestDatabase } from '../helpers.js';
+import { balanceOf, buildApp, createManager, fakeRisk, registerCustomer, useTestDatabase, auth } from '../helpers.js';
 
 useTestDatabase();
 
-const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 describe('POST /transfers', () => {
   it('transfere por número da conta e atualiza os dois saldos', async () => {
@@ -115,7 +114,7 @@ describe('antifraude e revisão do gerente', () => {
 
     // quem recebe ainda não vê a transação no extrato
     const statement = await request(app).get('/accounts/me/statement').set(auth(bia.token)).expect(200);
-    expect(statement.body.items).toHaveLength(0);
+    expect(statement.body.items.map((i: { type: string }) => i.type)).toEqual(['bonus']);
   });
 
   it('gerente aprova: o valor chega ao destino', async () => {
@@ -183,6 +182,7 @@ describe('GET /accounts/me/statement', () => {
     expect(res.body.items.map((i: { direction: string; amountCents: number }) => [i.direction, i.amountCents])).toEqual([
       ['in', 300],
       ['out', 1_000],
+      ['in', 100_000], // crédito de boas-vindas
     ]);
     expect(res.body.items[0].counterpart.name).toBe('Bia');
   });

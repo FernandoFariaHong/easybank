@@ -2,7 +2,7 @@
   "name": "easybank-api",
   "version": "0.1.0",
   "private": true,
-  "description": "API principal do EasyBank: contas, autenticação JWT e transferências",
+  "description": "API principal do EasyBank: contas, Pix, cartão, pagamentos, livro-razão e auditoria",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
-    "test:integration": "vitest run tests/integration"
+    "test:integration": "vitest run tests/integration",
+    "db:reset": "tsx src/db/reset.ts"
   },
   "engines": {
     "node": ">=20"

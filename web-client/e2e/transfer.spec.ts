@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createCustomerViaApi, loginViaUi } from './helpers';
+import { confirmPin, createCustomerViaApi, loginViaUi } from './helpers';
 
 test('Pix: o valor sai de quem envia e aparece no extrato de quem recebe', async ({ page, request }) => {
   const ana = await createCustomerViaApi(request, 'Ana');
@@ -7,10 +7,11 @@ test('Pix: o valor sai de quem envia e aparece no extrato de quem recebe', async
 
   await loginViaUi(page, ana.email);
   await page.getByRole('link', { name: 'Transferir ou Pix' }).click();
-  await page.getByLabel('Chave Pix (e-mail)').fill(bruno.email);
+  await page.getByLabel('Chave Pix (e-mail ou aleatória)').fill(bruno.email);
   await page.getByLabel('Valor (R$)').fill('150,75');
   await page.getByLabel('Descrição (opcional)').fill('Rachando a pizza');
   await page.getByRole('button', { name: 'Transferir' }).click();
+  await confirmPin(page);
 
   await expect(page.getByRole('status')).toContainText('150,75 enviados com sucesso');
   await page.getByRole('link', { name: 'Voltar ao início' }).click();
@@ -36,6 +37,7 @@ test('transferência por número da conta', async ({ page, request }) => {
   await page.getByLabel('Número da conta').fill(carlos.accountNumber);
   await page.getByLabel('Valor (R$)').fill('1.000');
   await page.getByRole('button', { name: 'Transferir' }).click();
+  await confirmPin(page);
 
   await expect(page.getByRole('status')).toContainText('1.000,00 enviados com sucesso');
 });
@@ -46,9 +48,10 @@ test('saldo insuficiente mostra erro e não altera o saldo', async ({ page, requ
 
   await loginViaUi(page, ana.email);
   await page.goto('/transferir');
-  await page.getByLabel('Chave Pix (e-mail)').fill(bruno.email);
+  await page.getByLabel('Chave Pix (e-mail ou aleatória)').fill(bruno.email);
   await page.getByLabel('Valor (R$)').fill('1.000,01');
   await page.getByRole('button', { name: 'Transferir' }).click();
+  await confirmPin(page);
 
   await expect(page.getByRole('alert')).toHaveText('Saldo insuficiente para esta operação.');
   await page.getByRole('link', { name: 'Início' }).click();
@@ -60,12 +63,13 @@ test('valida valor e destino antes de enviar', async ({ page, request }) => {
   await loginViaUi(page, ana.email);
   await page.goto('/transferir');
 
-  await page.getByLabel('Chave Pix (e-mail)').fill('ninguem@e2e.dev');
+  await page.getByLabel('Chave Pix (e-mail ou aleatória)').fill('ninguem@e2e.dev');
   await page.getByLabel('Valor (R$)').fill('abc');
   await page.getByRole('button', { name: 'Transferir' }).click();
   await expect(page.getByRole('alert')).toHaveText('Informe um valor válido, por exemplo 150,00.');
 
   await page.getByLabel('Valor (R$)').fill('10,00');
   await page.getByRole('button', { name: 'Transferir' }).click();
+  await confirmPin(page);
   await expect(page.getByRole('alert')).toHaveText('Conta de destino não encontrada.');
 });

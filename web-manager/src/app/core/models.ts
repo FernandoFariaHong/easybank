@@ -39,3 +39,36 @@ export const RISK_REASON_LABEL: Record<string, string> = {
   NEW_RECIPIENT: 'Destinatário novo',
   ANTIFRAUD_UNAVAILABLE: 'Antifraude indisponível',
 };
+
+export interface Overview {
+  customers: number;
+  blockedAccounts: number;
+  depositsCents: number;
+  savingsCents: number;
+  pendingReviews: number;
+  pendingCents: number;
+  transfers24h: number;
+  bills24h: number;
+  cardOutstandingCents: number;
+  scheduled: number;
+}
+
+export interface LedgerCheck {
+  ok: boolean;
+  accounts: number;
+  journals: number;
+  lines: number;
+  sumOfAllLinesCents: number | string;
+  mismatches: { accountId: string; number: string; balanceCents: number; ledgerCents: number }[];
+}
+
+export interface AuditEntry {
+  id: string;
+  actor: { id: string; name: string | null; role: string } | null;
+  action: string;
+  target: { type: string; id: string } | null;
+  metadata: Record<string, unknown> | null;
+  ip: string | null;
+  requestId: string | null;
+  createdAt: string;
+}

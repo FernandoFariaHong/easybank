@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Customer, ManagerTransaction, TransactionStatus } from './models';
+import { AuditEntry, Customer, LedgerCheck, ManagerTransaction, Overview, TransactionStatus } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ManagerApiService {
@@ -22,5 +22,22 @@ export class ManagerApiService {
 
   setAccountStatus(accountId: string, status: 'active' | 'blocked'): Observable<unknown> {
     return this.http.patch(`/api/manager/accounts/${accountId}/status`, { status });
+  }
+
+  overview(): Observable<Overview> {
+    return this.http.get<Overview>('/api/manager/overview');
+  }
+
+  ledgerCheck(): Observable<LedgerCheck> {
+    return this.http.get<LedgerCheck>('/api/manager/ledger/check');
+  }
+
+  audit(action?: string): Observable<AuditEntry[]> {
+    const params = action ? new HttpParams().set('action', action) : undefined;
+    return this.http.get<AuditEntry[]>('/api/manager/audit', { params });
+  }
+
+  runScheduled(): Observable<unknown> {
+    return this.http.post('/api/manager/scheduled/run', {});
   }
 }

@@ -2,6 +2,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { API_URL } from '../playwright.config';
 
 const PASSWORD = 'Senha123';
+const PIN = '2580';
 export const MANAGER_EMAIL = 'gerente@easybank.dev'; // criado pelo seed
 
 let seq = 0;
@@ -13,7 +14,7 @@ export function uniqueName(base: string): string {
 
 export async function createCustomer(request: APIRequestContext, name: string) {
   const email = `${name.toLowerCase().replace(/\s+/g, '.')}@e2e.dev`;
-  const res = await request.post(`${API_URL}/auth/register`, { data: { name, email, password: PASSWORD } });
+  const res = await request.post(`${API_URL}/auth/register`, { data: { name, email, password: PASSWORD, transactionPin: PIN } });
   expect(res.ok()).toBeTruthy();
   const { token } = await res.json();
   const account = await (await request.get(`${API_URL}/accounts/me`, { headers: { authorization: `Bearer ${token}` } })).json();
@@ -23,7 +24,7 @@ export async function createCustomer(request: APIRequestContext, name: string) {
 /** Faz uma transferência pela API; no ambiente de teste ela sempre cai em análise. */
 export async function transfer(request: APIRequestContext, fromToken: string, toAccountNumber: string, amountCents: number) {
   const res = await request.post(`${API_URL}/transfers`, {
-    headers: { authorization: `Bearer ${fromToken}` },
+    headers: { authorization: `Bearer ${fromToken}`, 'x-transaction-pin': PIN },
     data: { toAccountNumber, amountCents },
   });
   expect(res.status()).toBe(201);
@@ -40,5 +41,7 @@ export async function loginAsManager(page: Page) {
   await page.getByLabel('E-mail').fill(MANAGER_EMAIL);
   await page.getByLabel('Senha').fill(PASSWORD);
   await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
+  await page.getByRole('link', { name: 'Em análise', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Transações em análise' })).toBeVisible();
 }

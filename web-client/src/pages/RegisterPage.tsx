@@ -16,7 +16,12 @@ export function RegisterPage() {
     setError(null);
     setLoading(true);
     try {
-      await register(String(form.get('name')), String(form.get('email')), String(form.get('password')));
+      await register({
+        name: String(form.get('name')),
+        email: String(form.get('email')),
+        password: String(form.get('password')),
+        transactionPin: String(form.get('pin')),
+      });
       navigate('/');
     } catch (err) {
       setError(err);
@@ -44,6 +49,20 @@ export function RegisterPage() {
           Senha
           <input name="password" type="password" autoComplete="new-password" required minLength={8} />
           <small className="muted">Mínimo de 8 caracteres, com letras e números.</small>
+        </label>
+        <label>
+          Senha de transação
+          <input
+            name="pin"
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            pattern="\d{4}"
+            maxLength={4}
+            required
+            onInput={(e) => (e.currentTarget.value = e.currentTarget.value.replace(/\D/g, ''))}
+          />
+          <small className="muted">4 números. Será pedida em Pix, boletos e pagamentos.</small>
         </label>
         <button type="submit" disabled={loading}>
           {loading ? 'Criando conta...' : 'Criar conta'}

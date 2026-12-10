@@ -1,18 +1,26 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { ErrorMessage } from '../components/ErrorMessage';
-import { Icon } from '../components/Icon';
-import { api, type Account, type SavingsBox, type StatementItem } from '../lib/api';
+import { Icon, type IconName } from '../components/Icon';
+import { api, type Account, type CardSummary, type SavingsBox, type StatementItem } from '../lib/api';
+import { PageSkeleton } from '../components/Skeleton';
+import { StatementList } from '../components/StatementList';
+import { formatDay, invoiceStatusLabel } from '../lib/labels';
 import { formatCents } from '../lib/money';
+import { Money, usePreferences } from '../lib/preferences';
 import { useCountUp } from '../lib/useCountUp';
 
-const STATUS_LABEL: Record<StatementItem['status'], string> = {
-  completed: 'Concluída',
-  pending_review: 'Em análise',
-  rejected: 'Recusada',
-};
+const SHORTCUTS: { to: string; label: string; icon: IconName }[] = [
+  { to: '/pix', label: 'Área Pix', icon: 'pix' },
+  { to: '/pagar', label: 'Pagar boleto', icon: 'barcode' },
+  { to: '/transferir', label: 'Transferir', icon: 'send' },
+  { to: '/cartao', label: 'Cartão', icon: 'card' },
+  { to: '/pagar?aba=recarga', label: 'Recarga', icon: 'phone' },
+  { to: '/investimentos', label: 'Caixinhas', icon: 'piggy' },
+  { to: '/agendamentos', label: 'Agendamentos', icon: 'calendar' },
+  { to: '/extrato', label: 'Comprovantes', icon: 'receipt' },
+];
 
-const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
 
 /** Soma entradas e saídas por dia nos últimos 7 dias (transações recusadas não contam). */
@@ -37,29 +45,36 @@ export function DashboardPage() {
   const [account, setAccount] = useState<Account | null>(null);
   const [items, setItems] = useState<StatementItem[] | null>(null);
   const [boxes, setBoxes] = useState<SavingsBox[] | null>(null);
+  const [card, setCard] = useState<CardSummary | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const { hideValues } = usePreferences();
   const animatedBalance = useCountUp(account?.balanceCents ?? 0);
   const savedTotal = boxes?.reduce((sum, b) => sum + b.balanceCents, 0) ?? 0;
   const animatedSaved = useCountUp(savedTotal);
 
   useEffect(() => {
-    Promise.all([api.myAccount(), api.statement(50), api.savings()])
-      .then(([acc, statement, savings]) => {
+    Promise.all([api.myAccount(), api.statement({ limit: 50 }), api.savings(), api.card()])
+      .then(([acc, statement, savings, cardSummary]) => {
         setAccount(acc);
         setItems(statement.items);
         setBoxes(savings.items);
+        setCard(cardSummary);
       })
       .catch(setError);
   }, []);
 
   if (error) return <ErrorMessage error={error} />;
-  if (!account || !items || !boxes) return <p className="muted">Carregando...</p>;
+  if (!account || !items || !boxes || !card) return <PageSkeleton cards={3} />;
 
   const week = lastSevenDays(items);
   const weekIn = week.reduce((s, d) => s + d.in, 0);
   const weekOut = week.reduce((s, d) => s + d.out, 0);
   const max = Math.max(1, ...week.map((d) => Math.max(d.in, d.out)));
   const totalYield = boxes.reduce((s, b) => s + b.totalYieldCents, 0);
+  // Fatura em destaque: a que falta pagar; se não houver, a aberta
+  const invoice =
+    card.invoices.find((i) => (i.status === 'closed' || i.status === 'overdue') && i.remainingCents > 0) ??
+    card.invoices.find((i) => i.month === card.openMonth)!;
 
   return (
     <>
@@ -71,7 +86,7 @@ export function DashboardPage() {
       <div className="dash-grid">
         <section className="card balance-card" aria-label="Saldo">
           <span className="label">Saldo disponível</span>
-          <strong data-testid="balance">{formatCents(animatedBalance)}</strong>
+          <strong data-testid="balance">{hideValues ? 'R$ ••••' : formatCents(animatedBalance)}</strong>
           <div className="quick-actions">
             <Link className="quick" to="/transferir">
               <Icon name="pix" />
@@ -84,6 +99,34 @@ export function DashboardPage() {
           </div>
         </section>
 
+        <Link className="card card-summary" to="/cartao" aria-label="Cartão de crédito">
+          <div className="section-head">
+            <h2>Cartão de crédito</h2>
+            <span className={`badge status-badge status-${invoice.status}`}>Fatura {invoiceStatusLabel(invoice, card.invoices).toLowerCase()}</span>
+          </div>
+          <strong className="big-number">
+            <Money cents={invoice.remainingCents || invoice.totalCents} />
+          </strong>
+          <span className="muted small">
+            {invoice.status === 'open' ? `Fecha em ${formatDay(invoice.closingDate)}` : `Vence em ${formatDay(invoice.dueDate)}`}
+          </span>
+          <span className="small">
+            Limite disponível <b><Money cents={card.availableCents} /></b>
+            {card.blocked && <span className="badge badge-rejected"> Cartão bloqueado</span>}
+          </span>
+        </Link>
+
+        <nav className="shortcuts" aria-label="Atalhos">
+          {SHORTCUTS.map((s) => (
+            <Link key={s.label} className="shortcut" to={s.to}>
+              <span className="shortcut-icon">
+                <Icon name={s.icon} size={22} />
+              </span>
+              {s.label}
+            </Link>
+          ))}
+        </nav>
+
         <section className="card savings-card" aria-label="Resumo das caixinhas">
           <div className="section-head">
             <h2>Caixinhas</h2>
@@ -91,8 +134,10 @@ export function DashboardPage() {
               Ver todas
             </Link>
           </div>
-          <strong className="big-number">{formatCents(animatedSaved)}</strong>
-          <span className="amount-in small">+ {formatCents(totalYield)} rendidos, 100% do CDI</span>
+          <strong className="big-number">{hideValues ? 'R$ ••••' : formatCents(animatedSaved)}</strong>
+          <span className="amount-in small">
+            <Money cents={totalYield} sign="+" /> rendidos, 100% do CDI
+          </span>
           {boxes.length === 0 ? (
             <p className="muted">Crie uma caixinha para separar dinheiro e fazer ele render.</p>
           ) : (
@@ -103,7 +148,7 @@ export function DashboardPage() {
                   <li key={box.id}>
                     <div className="box-head">
                       <span>{box.name}</span>
-                      <b>{formatCents(box.balanceCents)}</b>
+                      <b><Money cents={box.balanceCents} /></b>
                     </div>
                     {progress !== null && (
                       <div className="progress thin" aria-hidden="true">
@@ -121,8 +166,8 @@ export function DashboardPage() {
           <div className="section-head">
             <h2>Últimos 7 dias</h2>
             <div className="legend">
-              <span className="dot dot-in" /> Entradas <b className="amount-in">{formatCents(weekIn)}</b>
-              <span className="dot dot-out" /> Saídas <b>{formatCents(weekOut)}</b>
+              <span className="dot dot-in" /> Entradas <b className="amount-in"><Money cents={weekIn} /></b>
+              <span className="dot dot-out" /> Saídas <b><Money cents={weekOut} /></b>
             </div>
           </div>
           <div className="bars">
@@ -139,35 +184,16 @@ export function DashboardPage() {
         </section>
 
         <section className="card statement-card">
-          <h2>Extrato</h2>
+          <div className="section-head">
+            <h2>Extrato</h2>
+            <Link className="text-link" to="/extrato">
+              Ver extrato completo
+            </Link>
+          </div>
           {items.length === 0 ? (
             <p className="muted">Nenhuma movimentação ainda.</p>
           ) : (
-            <ul className="statement" aria-label="Extrato">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <span className={`tx-icon ${item.direction === 'in' ? 'tx-in' : 'tx-out'}`} aria-hidden="true">
-                    {item.direction === 'in' ? '↓' : '↑'}
-                  </span>
-                  <div>
-                    <strong>
-                      {item.type === 'pix' ? 'Pix' : 'Transferência'} {item.direction === 'in' ? 'recebido(a) de' : 'para'}{' '}
-                      {item.counterpart.name}
-                    </strong>
-                    <span className="muted">
-                      {dateFormat.format(new Date(item.createdAt))}
-                      {item.description ? ` · ${item.description}` : ''}
-                    </span>
-                  </div>
-                  <div className="statement-right">
-                    <span className={item.direction === 'in' ? 'amount-in' : 'amount-out'}>
-                      {item.direction === 'in' ? '+' : '−'} {formatCents(item.amountCents)}
-                    </span>
-                    {item.status !== 'completed' && <span className={`badge badge-${item.status}`}>{STATUS_LABEL[item.status]}</span>}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <StatementList items={items.slice(0, 8)} />
           )}
         </section>
       </div>

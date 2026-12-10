@@ -45,7 +45,7 @@ export class LoginPage {
     try {
       const { email, password } = this.form.getRawValue();
       await this.auth.login(email, password);
-      await this.router.navigate(['/analise']);
+      await this.router.navigate(['/visao-geral']);
     } catch (err) {
       this.error.set(loginErrorMessage(err));
     } finally {

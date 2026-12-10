@@ -52,7 +52,7 @@ test('gerente bloqueia e desbloqueia a conta de um cliente', async ({ page, requ
   const other = await createCustomer(request, uniqueName('Fabio'));
 
   await loginAsManager(page);
-  await page.getByRole('link', { name: 'Clientes' }).click();
+  await page.getByRole('link', { name: 'Clientes', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Buscar cliente' }).fill(customer.name);
   const row = page.getByRole('row').filter({ hasText: customer.name });
   await expect(row).toHaveCount(1);
@@ -62,7 +62,7 @@ test('gerente bloqueia e desbloqueia a conta de um cliente', async ({ page, requ
 
   // conta bloqueada não consegue transferir
   const blocked = await request.post('http://localhost:3002/transfers', {
-    headers: { authorization: `Bearer ${customer.token}` },
+    headers: { authorization: `Bearer ${customer.token}`, 'x-transaction-pin': '2580' },
     data: { toAccountNumber: other.accountNumber, amountCents: 100 },
   });
   expect(blocked.status()).toBe(422);

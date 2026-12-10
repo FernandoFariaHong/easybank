@@ -2,6 +2,7 @@ import type pg from 'pg';
 import { pool, withTransaction } from '../../db/pool.js';
 import { AppError, Errors } from '../../errors/AppError.js';
 import * as accounts from '../accounts/accounts.repository.js';
+import * as ledger from '../ledger/ledger.js';
 import type { CdiProvider } from './cdi.js';
 import { businessDaysBetween, todayInSaoPaulo, yieldCents } from './savings.rules.js';
 
@@ -130,11 +131,11 @@ export function createSavingsService(cdi: CdiProvider, today: () => string = () 
 
       if (kind === 'deposit') {
         if (locked.balance_cents < amountCents) throw Errors.insufficientFunds();
-        await accounts.addToBalance(db, account.id, -amountCents);
+        await ledger.debitTo(db, account.id, 'savings', amountCents, 'savings_deposit', box.id, `Guardado em ${box.name}`);
         box.balance_cents += amountCents;
       } else {
         if (box.balance_cents < amountCents) throw SavingsErrors.insufficientBoxFunds();
-        await accounts.addToBalance(db, account.id, amountCents);
+        await ledger.creditFrom(db, account.id, 'savings', amountCents, 'savings_withdraw', box.id, `Resgate de ${box.name}`);
         box.balance_cents -= amountCents;
       }
       await db.query('UPDATE savings_boxes SET balance_cents = $2 WHERE id = $1', [box.id, box.balance_cents]);

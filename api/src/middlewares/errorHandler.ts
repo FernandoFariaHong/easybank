@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError, z } from 'zod';
 import { AppError } from '../errors/AppError.js';
+import { logger } from '../lib/logger.js';
 
 export const notFoundHandler: RequestHandler = (_req, res) => {
   res.status(404).json({ error: { code: 'ROUTE_NOT_FOUND', message: 'Rota não encontrada' } });
@@ -23,6 +24,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
   // Erro inesperado: registra no servidor, mas nunca vaza detalhes internos ao cliente
-  console.error(err);
+  logger.error('unhandled_error', { error: err instanceof Error ? err.stack : String(err) });
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Erro interno' } });
 };

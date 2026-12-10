@@ -3,6 +3,7 @@ import { ErrorMessage } from '../components/ErrorMessage';
 import { api, type Account, type CdiRate, type SavingsBox } from '../lib/api';
 import { formatCents, parseToCents } from '../lib/money';
 import { useCountUp } from '../lib/useCountUp';
+import { PageSkeleton } from '../components/Skeleton';
 
 const percent = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -70,7 +71,7 @@ export function InvestmentsPage() {
   }
 
   if (!boxes || !account || !rate) {
-    return error ? <ErrorMessage error={error} /> : <p className="muted">Carregando...</p>;
+    return error ? <ErrorMessage error={error} /> : <PageSkeleton cards={2} />;
   }
 
   const totalYield = boxes.reduce((sum, b) => sum + b.totalYieldCents, 0);

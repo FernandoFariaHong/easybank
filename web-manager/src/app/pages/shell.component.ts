@@ -9,8 +9,10 @@ import { AuthService } from '../core/auth.service';
     <header class="topbar">
       <span class="brand">EasyBank <span class="tag">Gerente</span></span>
       <nav aria-label="Principal">
+        <a routerLink="/visao-geral" routerLinkActive="active">Visão geral</a>
         <a routerLink="/analise" routerLinkActive="active">Em análise</a>
         <a routerLink="/clientes" routerLinkActive="active">Clientes</a>
+        <a routerLink="/auditoria" routerLinkActive="active">Auditoria</a>
       </nav>
       <button class="link-button" (click)="logout()">Sair</button>
     </header>

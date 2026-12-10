@@ -3,11 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { pool } from '../../src/db/pool.js';
 import { fixedCdi } from '../../src/modules/savings/cdi.js';
-import { balanceOf, fakeRisk, registerCustomer, useTestDatabase } from '../helpers.js';
+import { balanceOf, fakeRisk, registerCustomer, useTestDatabase, auth } from '../helpers.js';
 
 useTestDatabase();
 
-const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 /** App com CDI fixo e um "hoje" que o teste controla. */
 function buildSavingsApp(start = '2026-12-07') {

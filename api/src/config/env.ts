@@ -11,6 +11,9 @@ const envSchema = z.object({
   ANTIFRAUD_URL: z.string().url().optional().or(z.literal('').transform(() => undefined)),
   RISK_REVIEW_THRESHOLD: z.coerce.number().min(0).max(100).default(70),
   CDI_FALLBACK_RATE: z.coerce.number().positive().default(13.65),
+  // Caixa de e-mails simulada (código de redefinição de senha). Em produção real: false.
+  DEMO_MAILBOX: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  CORS_ORIGINS: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

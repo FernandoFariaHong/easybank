@@ -1,13 +1,29 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ErrorMessage } from '../components/ErrorMessage';
-import { api, type Transaction } from '../lib/api';
+import { Icon } from '../components/Icon';
+import { api, type Contact, type Transaction } from '../lib/api';
 import { formatCents, parseToCents } from '../lib/money';
+import { PinCanceled, usePin } from '../lib/pin';
 
 type Mode = 'pix' | 'account';
 
 export function TransferPage() {
   const [mode, setMode] = useState<Mode>('pix');
+  const [destination, setDestination] = useState('');
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const { withPin } = usePin();
+
+  useEffect(() => {
+    api.contacts().then(setContacts).catch(() => undefined);
+  }, []);
+
+  async function toggleFavorite(c: Contact) {
+    await api.setFavorite(c.accountNumber, !c.favorite).catch(() => undefined);
+    setContacts((list) =>
+      list.map((x) => (x.accountNumber === c.accountNumber ? { ...x, favorite: !c.favorite } : x)).sort((a, b) => Number(b.favorite) - Number(a.favorite)),
+    );
+  }
   const [error, setError] = useState<unknown>(null);
   const [result, setResult] = useState<Transaction | null>(null);
   const [loading, setLoading] = useState(false);
@@ -26,21 +42,25 @@ export function TransferPage() {
       return;
     }
 
-    const destination = String(form.get('destination')).trim();
+    const target = destination.trim();
     setLoading(true);
     try {
-      const tx = await api.transfer(
-        {
-          amountCents,
-          ...(mode === 'pix' ? { pixKey: destination } : { toAccountNumber: destination }),
-          description: String(form.get('description') || '') || undefined,
-        },
-        idempotencyKey,
+      const tx = await withPin(`Confirme o envio de ${formatCents(amountCents)}`, (pin) =>
+        api.transfer(
+          {
+            amountCents,
+            ...(mode === 'pix' ? { pixKey: target } : { toAccountNumber: target }),
+            description: String(form.get('description') || '') || undefined,
+          },
+          idempotencyKey,
+          pin,
+        ),
       );
       setResult(tx);
       setIdempotencyKey(crypto.randomUUID());
+      api.contacts().then(setContacts).catch(() => undefined);
     } catch (err) {
-      setError(err);
+      if (!(err instanceof PinCanceled)) setError(err);
     } finally {
       setLoading(false);
     }
@@ -49,7 +69,10 @@ export function TransferPage() {
   const head = (
     <header className="page-head">
       <h1>Transferir</h1>
-      <span className="muted">Pix por e-mail ou transferência pelo número da conta</span>
+      <span className="muted">Pix por chave ou transferência pelo número da conta</span>
+      <Link className="text-link" to="/agendamentos">
+        Agendar para outro dia
+      </Link>
     </header>
   );
 
@@ -82,13 +105,44 @@ export function TransferPage() {
   return (
     <>
     {head}
+    {contacts.length > 0 && (
+      <section className="card narrow" aria-label="Contatos">
+        <h2>Contatos</h2>
+        <ul className="contacts">
+          {contacts.map((c) => (
+            <li key={c.accountNumber}>
+              <button
+                type="button"
+                className="contact"
+                onClick={() => {
+                  setMode('account');
+                  setDestination(c.accountNumber);
+                }}
+              >
+                <span className="avatar" aria-hidden="true">{c.name.charAt(0)}</span>
+                <span className="contact-name">{c.name.split(' ')[0]}</span>
+              </button>
+              <button
+                type="button"
+                className={`star ${c.favorite ? 'is-on' : ''}`}
+                aria-pressed={c.favorite}
+                aria-label={c.favorite ? `Tirar ${c.name} dos favoritos` : `Favoritar ${c.name}`}
+                onClick={() => toggleFavorite(c)}
+              >
+                <Icon name="star" size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     <form className="card narrow" onSubmit={handleSubmit} noValidate>
       <h2>Para quem?</h2>
       <div className="tabs" role="tablist" aria-label="Tipo de transferência">
-        <button type="button" role="tab" aria-selected={mode === 'pix'} onClick={() => setMode('pix')}>
+        <button type="button" role="tab" aria-selected={mode === 'pix'} onClick={() => (setMode('pix'), setDestination(''))}>
           Pix
         </button>
-        <button type="button" role="tab" aria-selected={mode === 'account'} onClick={() => setMode('account')}>
+        <button type="button" role="tab" aria-selected={mode === 'account'} onClick={() => (setMode('account'), setDestination(''))}>
           Número da conta
         </button>
       </div>
@@ -102,13 +156,15 @@ export function TransferPage() {
       )}
 
       <label>
-        {mode === 'pix' ? 'Chave Pix (e-mail)' : 'Número da conta'}
+        {mode === 'pix' ? 'Chave Pix (e-mail ou aleatória)' : 'Número da conta'}
         <input
-          key={mode}
           name="destination"
-          type={mode === 'pix' ? 'email' : 'text'}
+          type="text"
           inputMode={mode === 'pix' ? 'email' : 'numeric'}
+          autoComplete="off"
           required
+          value={destination}
+          onChange={(e) => setDestination(e.target.value)}
         />
       </label>
       <label>

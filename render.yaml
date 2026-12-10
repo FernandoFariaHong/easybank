@@ -1,0 +1,34 @@
+# Blueprint do Render (plano gratuito): API Node e antifraude Python, a partir dos Dockerfiles.
+# O banco fica no Neon (PostgreSQL grátis). Cole a URL dele em DATABASE_URL nos dois serviços.
+services:
+  - type: web
+    name: easybank-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: ./api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # URL do Neon, com ?sslmode=require
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ANTIFRAUD_URL
+        sync: false # https://easybank-antifraud.onrender.com
+      - key: CORS_ORIGINS
+        sync: false # endereços dos fronts na Vercel, separados por vírgula
+      - key: DEMO_MAILBOX
+        value: "true"
+
+  - type: web
+    name: easybank-antifraud
+    runtime: docker
+    plan: free
+    dockerfilePath: ./antifraud/Dockerfile
+    dockerContext: ./antifraud
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false # mesma URL do Neon

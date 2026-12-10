@@ -3,7 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="EasyBank: banco digital de demonstração com Pix, cartão, boletos e caixinhas." />
+    <meta name="theme-color" content="#1c1611" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>EasyBank</title>
+    <script>
+      // Aplica o tema salvo antes de desenhar a página (sem piscar)
+      (function () {
+        var t = localStorage.getItem('easybank.theme');
+        if (!t) t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
