@@ -10,12 +10,13 @@ Banco digital fictício, feito como projeto de portfólio, para mostrar uma apli
 |---|---|
 | ![Início do cliente](docs/screenshots/02-cliente-inicio.png) | ![Fila de análise do gerente](docs/screenshots/04-gerente-analise.png) |
 
-**Destaques:** transferências sem saldo negativo mesmo com requisições simultâneas, idempotência, antifraude com regras explicáveis, aprovação manual pelo gerente, **62 testes automatizados** (unitários, integração e E2E) rodando no GitHub Actions a cada push, e tudo sobe com **um comando**.
+**Destaques:** transferências sem saldo negativo mesmo com requisições simultâneas, idempotência, antifraude com regras explicáveis, aprovação manual pelo gerente, **testes automatizados** (unitários, integração e E2E) rodando no GitHub Actions a cada push, e tudo sobe com **um comando**.
 
 ## Arquitetura
 
 ```mermaid
 flowchart LR
+  S[Site institucional<br/>React + GSAP] -->|Entrar / Abrir conta| C
   C[App do cliente<br/>React] -->|JWT| API[API principal<br/>Node.js + Express]
   G[Painel do gerente<br/>Angular] -->|JWT| API
   API -->|score de risco| AF[Antifraude<br/>Python FastAPI]
@@ -28,6 +29,8 @@ flowchart LR
 | Banco de dados | PostgreSQL (Docker) | ✅ Etapa 1 |
 | Antifraude | Python, FastAPI | ✅ Etapa 2 |
 | App do cliente | React, Vite, TypeScript + Playwright | ✅ Etapa 3 |
+| Caixinhas (100% do CDI) | API do Banco Central (SGS) | ✅ Extra |
+| Site institucional | React, GSAP ScrollTrigger | ✅ Extra |
 | Painel do gerente | Angular 21 + Playwright | ✅ Etapa 4 |
 | Infra e CI | Docker Compose, Nginx, GitHub Actions | ✅ Etapa 5 |
 
@@ -43,6 +46,7 @@ docker compose up -d --build
 
 | Serviço | Endereço |
 |---|---|
+| Site institucional | http://localhost:8082 |
 | App do cliente | http://localhost:8080 |
 | Painel do gerente | http://localhost:8081 |
 | Antifraude (Swagger) | http://localhost:8000/docs |
@@ -85,6 +89,14 @@ npm install
 npm run dev                   # http://localhost:5173
 npx playwright install chromium   # só na primeira vez
 npm run test:e2e              # sobe API e front de teste sozinho
+```
+
+Site institucional, em outro terminal:
+
+```bash
+cd site
+npm install
+npm run dev                   # http://localhost:5175
 ```
 
 Painel do gerente (Angular), em outro terminal, com a API rodando:
@@ -145,6 +157,18 @@ React + Vite + TypeScript, sem biblioteca de UI. Telas de login, abertura de con
 - Cada envio usa uma `Idempotency-Key`: duplo clique não gera transferência duplicada.
 - Mensagens de erro amigáveis a partir dos códigos da API (`INSUFFICIENT_FUNDS` → "Saldo insuficiente...").
 - Token JWT na `sessionStorage` (some ao fechar a aba) e acessibilidade com rótulos e `role` corretos, que também deixam os testes E2E mais robustos.
+
+## Caixinhas que rendem 100% do CDI
+
+Na aba **Investimentos** o cliente cria caixinhas com meta, guarda e resgata dinheiro da conta.
+
+- A taxa vem da **API pública do Banco Central** (série SGS 4389, CDI anual), com cache de 6 horas e taxa de reserva se o BCB estiver fora do ar.
+- O rendimento é composto por **dia útil** (base 252), calculado sob demanda e sempre arredondado para baixo, em centavos.
+- Guardar e resgatar travam conta e caixinha na mesma ordem (`SELECT ... FOR UPDATE`), sem saldo negativo em requisições simultâneas.
+
+## Site institucional
+
+Página de apresentação em React + **GSAP ScrollTrigger**: ao rolar, a câmera entra no cofre do banco e um celular mostra o Pix, a análise antifraude e uma caixinha rendendo. Os botões **Entrar** e **Abrir conta** levam ao app do cliente com uma transição animada, e o app tem **Voltar ao site**. Respeita `prefers-reduced-motion`. Fotos do [Pexels](https://www.pexels.com) (licença livre).
 
 ## Antifraude (etapa 2)
 

@@ -5,6 +5,8 @@ import { env } from '../config/env.js';
 // Seguro até 2^53 centavos, muito acima de qualquer saldo realista.
 pg.types.setTypeParser(pg.types.builtins.INT8, (value) => Number(value));
 pg.types.setTypeParser(pg.types.builtins.NUMERIC, (value) => Number(value));
+// DATE fica como texto 'YYYY-MM-DD', sem conversão de fuso horário
+pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 
 export const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 10 });
 

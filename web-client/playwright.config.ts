@@ -34,7 +34,8 @@ export default defineConfig({
       },
     },
     {
-      command: 'npx vite',
+      // --bypass-lock: permite rodar os testes com o `npm run dev` aberto (as portas são outras)
+      command: 'npx vite --bypass-lock',
       url: WEB_URL,
       reuseExistingServer: !process.env.CI,
       env: { PORT: '5174', API_URL },

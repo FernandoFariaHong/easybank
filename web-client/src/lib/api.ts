@@ -30,6 +30,22 @@ export interface Transaction {
   riskScore: number | null;
 }
 
+export interface SavingsBox {
+  id: string;
+  name: string;
+  goalCents: number | null;
+  balanceCents: number;
+  totalYieldCents: number;
+  createdAt: string;
+}
+
+export interface CdiRate {
+  cdiAnnualRate: number;
+  referenceDate: string | null;
+  source: 'bcb' | 'fallback';
+  percentOfCdi: number;
+}
+
 /** Erro vindo da API, com o código estável (ex.: INSUFFICIENT_FUNDS). */
 export class ApiError extends Error {
   constructor(
@@ -66,6 +82,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   const body = await response.json().catch(() => ({}));
+  if (response.status === 401 && token) {
+    // Sessão vencida: limpa o token e volta para o login em vez de mostrar erro na tela
+    tokenStorage.clear();
+    window.location.assign('/login');
+  }
   if (!response.ok) {
     const error = body.error ?? {};
     throw new ApiError(response.status, error.code ?? 'UNKNOWN', error.message ?? 'Erro inesperado', error.details);
@@ -93,4 +114,11 @@ export const api = {
       body: JSON.stringify(input),
       headers: { 'Idempotency-Key': idempotencyKey },
     }),
+  savingsRate: () => request<CdiRate>('/savings/rate'),
+  savings: () => request<{ items: SavingsBox[] }>('/savings'),
+  createBox: (name: string, goalCents?: number) =>
+    request<SavingsBox>('/savings', { method: 'POST', body: JSON.stringify({ name, goalCents }) }),
+  moveBox: (id: string, kind: 'deposit' | 'withdraw', amountCents: number) =>
+    request<SavingsBox>(`/savings/${id}/${kind}`, { method: 'POST', body: JSON.stringify({ amountCents }) }),
+  deleteBox: (id: string) => request<void>(`/savings/${id}`, { method: 'DELETE' }),
 };

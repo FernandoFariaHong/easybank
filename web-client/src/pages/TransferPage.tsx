@@ -46,10 +46,20 @@ export function TransferPage() {
     }
   }
 
+  const head = (
+    <header className="page-head">
+      <h1>Transferir</h1>
+      <span className="muted">Pix por e-mail ou transferência pelo número da conta</span>
+    </header>
+  );
+
   if (result) {
     const pending = result.status === 'pending_review';
     return (
-      <section className="card" aria-live="polite">
+      <>
+      {head}
+      <section className="card narrow result-card" aria-live="polite">
+        <span className={`result-icon ${pending ? 'is-pending' : ''}`} aria-hidden="true">{pending ? '!' : '✓'}</span>
         <h2>{pending ? 'Transferência em análise' : 'Transferência realizada!'}</h2>
         <p className={`alert ${pending ? 'alert-warning' : 'alert-success'}`} role="status">
           {pending
@@ -65,12 +75,15 @@ export function TransferPage() {
           </button>
         </div>
       </section>
+      </>
     );
   }
 
   return (
-    <form className="card" onSubmit={handleSubmit} noValidate>
-      <h2>Transferir</h2>
+    <>
+    {head}
+    <form className="card narrow" onSubmit={handleSubmit} noValidate>
+      <h2>Para quem?</h2>
       <div className="tabs" role="tablist" aria-label="Tipo de transferência">
         <button type="button" role="tab" aria-selected={mode === 'pix'} onClick={() => setMode('pix')}>
           Pix
@@ -110,5 +123,6 @@ export function TransferPage() {
         {loading ? 'Enviando...' : 'Transferir'}
       </button>
     </form>
+    </>
   );
 }

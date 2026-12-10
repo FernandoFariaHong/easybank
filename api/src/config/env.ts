@@ -10,6 +10,7 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default('1h'),
   ANTIFRAUD_URL: z.string().url().optional().or(z.literal('').transform(() => undefined)),
   RISK_REVIEW_THRESHOLD: z.coerce.number().min(0).max(100).default(70),
+  CDI_FALLBACK_RATE: z.coerce.number().positive().default(13.65),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -125,6 +125,19 @@ jobs:
           path: ${{ matrix.app }}/playwright-report
           retention-days: 7
 
+  site:
+    name: Site institucional (typecheck e build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci --prefix site
+      - run: npm run build --prefix site
+
   docker:
     name: Build das imagens Docker
     runs-on: ubuntu-latest

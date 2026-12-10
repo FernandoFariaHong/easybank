@@ -21,6 +21,15 @@ async function seed() {
       [rows[0].id, u.balance],
     );
   }
+
+  // Caixinha de exemplo da Ana, criada há 30 dias para já aparecer com rendimento
+  await pool.query(
+    `INSERT INTO savings_boxes (account_id, name, goal_cents, balance_cents, yield_until, created_at)
+     SELECT a.id, 'Reserva de emergência', 1000000, 150000, CURRENT_DATE - 30, now() - interval '30 days'
+       FROM accounts a JOIN users u ON u.id = a.user_id
+      WHERE u.email = 'ana@easybank.dev'
+        AND NOT EXISTS (SELECT 1 FROM savings_boxes b WHERE b.account_id = a.id)`,
+  );
   console.log(`Seed concluído: ${users.map((u) => u.email).join(', ')} (senha: Senha123)`);
 }
 
