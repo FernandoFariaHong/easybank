@@ -20,7 +20,7 @@ flowchart LR
 | Banco de dados | PostgreSQL (Docker) | ✅ Etapa 1 |
 | Antifraude | Python, FastAPI | ✅ Etapa 2 |
 | App do cliente | React, Vite, TypeScript + Playwright | ✅ Etapa 3 |
-| Painel do gerente | Angular + Playwright | ⏳ Etapa 4 |
+| Painel do gerente | Angular 21 + Playwright | ✅ Etapa 4 |
 | Infra e CI | Docker Compose, GitHub Actions | ⏳ Etapa 5 |
 
 **Fluxo principal:** o cliente transfere → a API consulta o antifraude → se o score for alto, a transferência fica **em análise** (o valor sai da origem, mas não chega ao destino) → o gerente **aprova** (o valor é creditado) ou **rejeita** (o valor volta para a origem).
@@ -61,6 +61,15 @@ npx playwright install chromium   # só na primeira vez
 npm run test:e2e              # sobe API e front de teste sozinho
 ```
 
+Painel do gerente (Angular), em outro terminal, com a API rodando:
+
+```bash
+cd web-manager
+npm install
+npm start                     # http://localhost:4200 (gerente@easybank.dev / Senha123)
+npm run test:e2e              # sobe API e painel de teste sozinho
+```
+
 Com o antifraude rodando, a API usa `ANTIFRAUD_URL=http://localhost:8000` (já vem no `.env.example`).
 
 Usuários de demonstração: `ana@easybank.dev`, `bruno@easybank.dev` (clientes) e `gerente@easybank.dev` (gerente).
@@ -93,6 +102,14 @@ Valores sempre em **centavos inteiros** (`amountCents`), para evitar erros de ar
 - **Idempotência:** reenviar a mesma `Idempotency-Key` (duplo clique, retry de rede) devolve a transação original, sem debitar de novo.
 - **Antifraude fora da transação:** a chamada HTTP ao serviço de risco acontece antes de abrir a transação, para não segurar locks. Se o antifraude cair, a transferência vai para análise manual (*fail-safe*), nunca é aprovada às cegas.
 - **Segurança:** senhas com bcrypt, JWT com algoritmo fixo, mesma resposta para e-mail inexistente e senha errada, `helmet`, limite no corpo da requisição e erros internos sem vazar detalhes.
+
+## Painel do gerente (etapa 4)
+
+Angular 21 com componentes standalone, **signals**, a nova sintaxe de controle de fluxo (`@if`, `@for`) e formulários reativos.
+
+- **Em análise:** lista as transferências marcadas pelo antifraude, com remetente, destinatário, valor, score e os motivos traduzidos ("Valor fora do padrão", "Destinatário novo"...). O gerente **aprova** (valor creditado) ou **recusa** (valor devolvido).
+- **Clientes:** busca por nome, e-mail ou conta, e **bloqueio/desbloqueio** de contas.
+- Interceptor HTTP que envia o JWT e volta para o login quando a sessão expira; rota protegida por *guard*; só usuários com papel de gerente entram.
 
 ## App do cliente (etapa 3)
 
@@ -127,5 +144,7 @@ Score **≥ 70** → transferência fica **em análise** para o gerente. As regr
 - **Ponta a ponta com o antifraude real:** rode o antifraude apontando para o banco de teste e use `ANTIFRAUD_TEST_URL=http://localhost:8000 npm test`.
 
 **App do cliente (Playwright, E2E):** o navegador usa o app de verdade, com a API real e o banco de teste: abertura de conta, login com senha errada, rotas protegidas e logout, Pix com conferência do saldo e do extrato dos dois lados, transferência por número da conta, saldo insuficiente e validação do formulário.
+
+**Painel do gerente (Playwright, E2E):** cliente comum barrado no painel, rota protegida, aprovação (confere o crédito no destino), recusa (confere a devolução na origem) e bloqueio de conta (confere que a conta bloqueada não transfere).
 
 **Antifraude (pytest):** cada regra de risco e seus limites, a API FastAPI com repositório falso (injeção de dependência) e a consulta real de histórico no banco de teste.

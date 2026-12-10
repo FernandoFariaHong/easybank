@@ -35,13 +35,24 @@ export function managerRoutes(service: TransferService): Router {
 
   router.get('/transactions', async (req, res) => {
     const { status, limit } = listSchema.parse(req.query);
-    const { rows } = await pool.query<Transaction>(
-      `SELECT id, from_account_id, to_account_id, amount_cents, type, status, risk_score, risk_reasons, description, created_at
-         FROM transactions WHERE ($1::text IS NULL OR status = $1)
-        ORDER BY created_at DESC LIMIT $2`,
+    const { rows } = await pool.query<Transaction & Record<'from_name' | 'from_number' | 'to_name' | 'to_number', string>>(
+      `SELECT t.id, t.from_account_id, t.to_account_id, t.amount_cents, t.type, t.status, t.risk_score,
+              t.risk_reasons, t.description, t.created_at,
+              fu.name AS from_name, fa.number AS from_number, tu.name AS to_name, ta.number AS to_number
+         FROM transactions t
+         JOIN accounts fa ON fa.id = t.from_account_id JOIN users fu ON fu.id = fa.user_id
+         JOIN accounts ta ON ta.id = t.to_account_id JOIN users tu ON tu.id = ta.user_id
+        WHERE ($1::text IS NULL OR t.status = $1)
+        ORDER BY t.created_at DESC LIMIT $2`,
       [status ?? null, limit],
     );
-    res.json(rows.map(toTransactionDto));
+    res.json(
+      rows.map((r) => ({
+        ...toTransactionDto(r),
+        from: { name: r.from_name, accountNumber: r.from_number },
+        to: { name: r.to_name, accountNumber: r.to_number },
+      })),
+    );
   });
 
   router.post('/transactions/:id/approve', async (req, res) => {

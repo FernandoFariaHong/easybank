@@ -127,6 +127,10 @@ describe('antifraude e revisão do gerente', () => {
 
     const pending = await request(app).get('/manager/transactions?status=pending_review').set(auth(manager.token)).expect(200);
     expect(pending.body.map((t: { id: string }) => t.id)).toContain(tx.body.id);
+    expect(pending.body[0]).toMatchObject({
+      from: { accountNumber: ana.accountNumber },
+      to: { accountNumber: bia.accountNumber },
+    });
 
     const approved = await request(app).post(`/manager/transactions/${tx.body.id}/approve`).set(auth(manager.token)).expect(200);
     expect(approved.body.status).toBe('completed');
