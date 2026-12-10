@@ -1,3 +1,9 @@
+# EasyBank completo: docker compose up -d --build
+#   App do cliente:     http://localhost:8080
+#   Painel do gerente:  http://localhost:8081
+#   Antifraude (docs):  http://localhost:8000/docs
+# Só o banco, para desenvolvimento local: docker compose up -d postgres
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -16,6 +22,65 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  antifraud:
+    build: ./antifraud
+    container_name: easybank-antifraud
+    environment:
+      DATABASE_URL: postgresql://easybank:easybank@postgres:5432/easybank
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./api
+    container_name: easybank-api
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://easybank:easybank@postgres:5432/easybank
+      # Valor apenas de demonstração. Em produção viria de um cofre de segredos.
+      JWT_SECRET: ${JWT_SECRET:-segredo-de-demonstracao-easybank-troque-em-producao}
+      ANTIFRAUD_URL: http://antifraud:8000
+      RISK_REVIEW_THRESHOLD: 70
+    depends_on:
+      postgres:
+        condition: service_healthy
+      antifraud:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web-client:
+    build:
+      context: .
+      dockerfile: web-client/Dockerfile
+    container_name: easybank-web-client
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web-manager:
+    build:
+      context: .
+      dockerfile: web-manager/Dockerfile
+    container_name: easybank-web-manager
+    ports:
+      - "8081:80"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   pgdata:

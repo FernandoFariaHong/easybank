@@ -54,14 +54,14 @@ import { ManagerTransaction, RISK_REASON_LABEL } from '../core/models';
                     }
                   </div>
                 </td>
-                <td class="actions">
+                <td class="actions"><div class="row-actions">
                   <button (click)="review(tx, 'approve')" [disabled]="busyId() === tx.id" [attr.aria-label]="'Aprovar transação de ' + tx.from.name">
                     Aprovar
                   </button>
                   <button class="danger" (click)="review(tx, 'reject')" [disabled]="busyId() === tx.id" [attr.aria-label]="'Recusar transação de ' + tx.from.name">
                     Recusar
                   </button>
-                </td>
+                </div></td>
               </tr>
             }
           </tbody>

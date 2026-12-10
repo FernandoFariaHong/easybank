@@ -1,8 +1,16 @@
 # EasyBank
 
+[![CI](https://github.com/FernandoFariaHong/easybank/actions/workflows/ci.yml/badge.svg)](https://github.com/FernandoFariaHong/easybank/actions/workflows/ci.yml)
+
 Banco digital fictício, feito como projeto de portfólio, para mostrar uma aplicação completa com várias tecnologias, cada uma com um papel real.
 
 > Projeto educacional. Nenhum dado é real e nenhum dinheiro real é movimentado.
+
+| App do cliente (React) | Painel do gerente (Angular) |
+|---|---|
+| ![Início do cliente](docs/screenshots/02-cliente-inicio.png) | ![Fila de análise do gerente](docs/screenshots/04-gerente-analise.png) |
+
+**Destaques:** transferências sem saldo negativo mesmo com requisições simultâneas, idempotência, antifraude com regras explicáveis, aprovação manual pelo gerente, **62 testes automatizados** (unitários, integração e E2E) rodando no GitHub Actions a cada push, e tudo sobe com **um comando**.
 
 ## Arquitetura
 
@@ -21,16 +29,34 @@ flowchart LR
 | Antifraude | Python, FastAPI | ✅ Etapa 2 |
 | App do cliente | React, Vite, TypeScript + Playwright | ✅ Etapa 3 |
 | Painel do gerente | Angular 21 + Playwright | ✅ Etapa 4 |
-| Infra e CI | Docker Compose, GitHub Actions | ⏳ Etapa 5 |
+| Infra e CI | Docker Compose, Nginx, GitHub Actions | ✅ Etapa 5 |
 
 **Fluxo principal:** o cliente transfere → a API consulta o antifraude → se o score for alto, a transferência fica **em análise** (o valor sai da origem, mas não chega ao destino) → o gerente **aprova** (o valor é creditado) ou **rejeita** (o valor volta para a origem).
 
-## Como rodar
+## Rodar tudo com um comando
 
-Pré-requisitos: Node.js 20+ e Docker Desktop.
+Pré-requisito: Docker Desktop.
 
 ```bash
-docker compose up -d          # sobe o PostgreSQL (porta 5433)
+docker compose up -d --build
+```
+
+| Serviço | Endereço |
+|---|---|
+| App do cliente | http://localhost:8080 |
+| Painel do gerente | http://localhost:8081 |
+| Antifraude (Swagger) | http://localhost:8000/docs |
+
+Usuários de demonstração (senha `Senha123`): `ana@easybank.dev` e `bruno@easybank.dev` (clientes), `gerente@easybank.dev` (gerente). Os fronts são servidos pelo Nginx, que repassa `/api` para a API; a API aplica as migrations e o seed ao iniciar.
+
+Para testar o antifraude: entre como Ana, faça 5 Pix pequenos para o Bruno e depois uma transferência alta. Ela vai para **Em análise** no painel do gerente.
+
+## Rodar em modo de desenvolvimento
+
+Pré-requisitos: Node.js 20+, Python 3.12+ e Docker Desktop.
+
+```bash
+docker compose up -d postgres # sobe só o PostgreSQL (porta 5433)
 cd api
 cp .env.example .env
 npm install
@@ -135,7 +161,25 @@ React + Vite + TypeScript, sem biblioteca de UI. Telas de login, abertura de con
 
 Score **≥ 70** → transferência fica **em análise** para o gerente. As regras são funções puras em `scoring.py`, separadas do acesso ao banco (`repository.py`), o que facilita testar e ajustar os pesos.
 
+## Telas
+
+| | |
+|---|---|
+| ![Login](docs/screenshots/01-login.png) | ![Pix](docs/screenshots/03-cliente-pix.png) |
+| ![Clientes](docs/screenshots/05-gerente-clientes.png) | ![Swagger do antifraude](docs/screenshots/06-antifraude-docs.png) |
+
+Os prints são gerados automaticamente com o Playwright (`web-client/scripts/screenshots.mjs`) com o projeto rodando no Docker Compose.
+
 ## Testes
+
+| Parte | Ferramenta | Testes |
+|---|---|---|
+| API Node | Vitest + Supertest | 34 |
+| Antifraude | pytest | 16 |
+| App do cliente | Playwright (E2E) | 7 |
+| Painel do gerente | Playwright (E2E) | 5 |
+
+O **GitHub Actions** (`.github/workflows/ci.yml`) roda tudo a cada push: typecheck, pytest, os testes da API com o antifraude real no ar, os dois conjuntos E2E em paralelo (cada um com seu PostgreSQL) e o build de todas as imagens Docker.
 
 **API Node (Vitest + Supertest)**, contra um banco PostgreSQL de teste separado (`easybank_test`):
 

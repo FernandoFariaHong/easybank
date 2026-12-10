@@ -47,7 +47,7 @@ import { Customer } from '../core/models';
                     {{ c.account.status === 'active' ? 'Ativa' : 'Bloqueada' }}
                   </span>
                 </td>
-                <td class="actions">
+                <td class="actions"><div class="row-actions">
                   @if (c.account.status === 'active') {
                     <button class="danger" (click)="toggle(c)" [disabled]="busyId() === c.id" [attr.aria-label]="'Bloquear conta de ' + c.name">
                       Bloquear
@@ -57,7 +57,7 @@ import { Customer } from '../core/models';
                       Desbloquear
                     </button>
                   }
-                </td>
+                </div></td>
               </tr>
             } @empty {
               <tr><td colspan="5" class="empty">Nenhum cliente encontrado.</td></tr>
