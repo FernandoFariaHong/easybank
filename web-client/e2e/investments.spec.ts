@@ -6,7 +6,8 @@ test('caixinha: cria com meta, guarda, resgata e o saldo da conta acompanha', as
   await loginViaUi(page, ana.email);
 
   await page.getByRole('link', { name: 'Investimentos' }).click();
-  await expect(page.getByText(/100% do CDI/)).toBeVisible();
+  // A taxa vem da API do Banco Central, que às vezes demora (há uma taxa de reserva se cair)
+  await expect(page.getByText(/100% do CDI/)).toBeVisible({ timeout: 20_000 });
 
   await page.getByRole('button', { name: '+ Nova caixinha' }).click();
   await page.getByLabel('Nome').fill('Viagem');
